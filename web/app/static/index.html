@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Integrated Store</title>
+<meta property="og:title" content="Integrated Store"><meta property="og:description" content="Catalog, cart, checkout with shipping and reward points, order tracking, favorites, reviews and an admin panel."><meta property="og:image" content="https://raw.githubusercontent.com/Anas379110/Integrated-Store-Web-and-Mobile/main/web/app/static/preview.png"><meta property="og:type" content="website">
+<style>body{font-family:system-ui;margin:0;background:#f6f5f8;color:#23212b}header{background:#4a3a7a;color:#fff;padding:16px 24px;display:flex;justify-content:space-between}main{max-width:1000px;margin:auto;padding:20px}
+.p{background:#fff;border-radius:10px;padding:16px;margin-bottom:14px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #eae8ef;font-size:14px}
+input,select,button{padding:8px;font:inherit;margin:3px}button{background:#6b52b8;color:#fff;border:0;border-radius:6px;cursor:pointer}small{color:#667}.ok{color:#1a7f37}.bad{color:#b42318}</style></head><body>
+<header><b>Integrated Store</b><span id="me"></span></header><main>
+<div class="p"><b>Catalog</b><br><input id="q" placeholder="Search"><select id="cat"><option value="">All categories</option></select><input id="mp" type="number" placeholder="Max price" style="width:110px"><button onclick="load()">Search</button> <span id="msg"></span>
+<table id="pr"></table><div id="empty"></div></div>
+<div class="p"><b>Cart</b><table id="ct"></table><div id="sum"></div><input id="nm" placeholder="Name"><input id="ad" placeholder="Address" style="width:240px"><label><input id="up" type="checkbox"> use reward points</label><button onclick="co()">Checkout</button> <span id="cout"></span></div>
+<div class="p"><b>Order tracking</b><br><input id="oc" placeholder="Order code" style="width:130px"><button onclick="tr()">Track</button><div id="oout"></div><small>Notifications</small><ul id="nt"></ul></div>
+<div class="p"><b>Staff</b> <small>(staff token)</small><br><input id="tok" type="password" placeholder="staff token" style="width:120px"><input id="an" placeholder="Product name"><input id="ac" placeholder="Category" style="width:110px"><input id="ap" type="number" placeholder="Price" style="width:90px"><input id="as" type="number" placeholder="Stock" style="width:80px"><button onclick="ap_()">Add product</button><br><input id="sc" placeholder="Order code" style="width:130px"><select id="ss"><option>packed</option><option>shipped</option><option>delivered</option></select><button onclick="st()">Set status</button></div>
+</main><script>
+const $=i=>document.getElementById(i);let C=localStorage.c||(localStorage.c='c'+Math.random().toString(36).slice(2,12));
+const J=(u,o={})=>fetch(u,{...o,headers:{'Content-Type':'application/json','X-Customer':C,'X-Admin-Token':$('tok').value,...(o.headers||{})}});
+const say=(ok,m)=>{$('msg').textContent=m;$('msg').className=ok?'ok':'bad'};
+const err=d=>typeof d.detail=='string'?d.detail:'invalid input';
+async function load(){const p=new URLSearchParams();if(q.value)p.set('q',q.value);if(cat.value)p.set('category',cat.value);if(mp.value)p.set('max_price',mp.value);
+const d=await (await J('/api/products?'+p)).json();const cs=await (await J('/api/categories')).json();const cur=cat.value;cat.innerHTML='<option value="">All categories</option>'+cs.map(c=>`<option>${c}</option>`).join('');cat.value=cur;
+pr.innerHTML=d.map(x=>`<tr><td>${x.name}</td><td>${x.category}</td><td>${x.price}</td><td>${x.stock} left</td><td>${x.reviews.avg?'★ '+x.reviews.avg+' ('+x.reviews.count+')':'no reviews'}</td><td><button onclick="add(${x.id})">Add to cart</button><button onclick="fv(${x.id})">♡</button></td></tr>`).join('');
+empty.textContent=d.length?'':'No products yet. Staff add them below.';cart();mine()}
+async function add(i){const r=await J('/api/cart',{method:'POST',body:JSON.stringify({product_id:i,qty:1})});const d=await r.json();say(r.ok,r.ok?'added':err(d));cart()}
+async function fv(i){await J('/api/favorites/'+i,{method:'POST'});say(1,'favorite toggled')}
+async function cart(){const d=await (await J('/api/cart')).json();ct.innerHTML=d.items.map(x=>`<tr><td>${x.name}</td><td>${x.qty}</td><td>${x.line}</td></tr>`).join('');sum.textContent=`Subtotal ${d.subtotal} · Shipping ${d.shipping} · Total ${d.total}`}
+async function co(){const r=await J('/api/checkout',{method:'POST',body:JSON.stringify({name:nm.value,address:ad.value,use_points:up.checked})});const d=await r.json();cout.textContent=r.ok?`Order ${d.code}, total ${d.total}`:err(d);cout.className=r.ok?'ok':'bad';load()}
+async function tr(){const r=await J('/api/orders/'+oc.value);const d=await r.json();oout.textContent=r.ok?`${d.status} · ${d.items.map(i=>i.name+' x'+i.qty).join(', ')} · total ${d.total}`:err(d)}
+async function mine(){const d=await (await J('/api/me')).json();me.textContent=d.points+' points';nt.innerHTML=d.notifications.map(n=>`<li>${n}</li>`).join('')}
+async function ap_(){const r=await J('/api/products',{method:'POST',body:JSON.stringify({name:an.value,category:ac.value,price:+ap.value,stock:+as.value})});const d=await r.json();say(r.ok,r.ok?'added':err(d));load()}
+async function st(){const r=await J(`/api/orders/${sc.value}/status`,{method:'POST',body:JSON.stringify({status:ss.value})});const d=await r.json();say(r.ok,r.ok?d.status:err(d));mine()}
+load();</script></body></html>
