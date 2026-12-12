@@ -1,0 +1,27 @@
+name: Integrated Store checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test order and customer flows
+        working-directory: web
+        run: |
+          pip install -r requirements.txt pytest
+          python -m pytest -q
+      - name: Build and check the container
+        run: |
+          docker build -t integrated-store-check ./web
+          docker run --rm -d --name integrated-store-check -p 127.0.0.1:8000:8000 integrated-store-check
+          trap 'docker logs integrated-store-check; docker stop integrated-store-check' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/health
+          curl --fail --silent --show-error http://127.0.0.1:8000/ | grep -F 'Delivery details'
