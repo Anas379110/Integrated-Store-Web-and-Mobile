@@ -46,3 +46,12 @@ def test_full_flow():
     assert o2["points_discount"] == 15 and o2["total"] == 30  # 40 + 5 shipping - 15
     assert c.get("/api/me", headers=U).json()["points"] == 0
     assert len(c.get("/api/me", headers=U).json()["notifications"]) >= 5
+
+
+def test_index_bilingual():
+    html = c.get("/").text
+    assert "Delivery details" in html  # keeps CI grep parity
+    assert "is-lang" in html and "document.documentElement.dir" in html
+    assert "المنتجات" in html and "أضف إلى السلة" in html and "تأكيد الطلب" in html
+    assert 'value="packed"' in html and 'value="delivered"' in html  # status values stay stable across languages
+    assert "Staff tools" in html and "أدوات الموظفين" in html
